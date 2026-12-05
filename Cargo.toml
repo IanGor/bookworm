@@ -1,0 +1,14 @@
+[package]
+name = "bookworm-web"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+bookworm-core = { path = "../bookworm-engine/crates/core", features = ["raster"] }
+wasm-bindgen = "=0.2.105"
+js-sys = "=0.3.82"
+rustybuzz = "0.20"
