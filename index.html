@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f7f3eb">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+  <title>Bookworm</title>
+</head>
+<body>
+  <main>
+    <section id="library">
+      <header class="library-header">
+        <span class="brand">Bookworm</span>
+        <button id="import" class="primary" type="button"><span aria-hidden="true">＋</span> Добавить книги</button>
+        <input id="files" type="file" accept=".fb2,.epub,.zip" multiple hidden>
+      </header>
+      <h1>Библиотека</h1>
+      <section id="resume" aria-label="Продолжить чтение" hidden></section>
+      <ul id="books" aria-label="Все книги"></ul>
+      <div id="empty" class="empty">
+        <p>Пока нет книг</p>
+        <small>Добавьте FB2, FB2.ZIP или EPUB из «Файлов».</small>
+      </div>
+    </section>
+    <section id="reader" hidden aria-labelledby="book-title">
+      <header class="toolbar" id="reader-header">
+        <button id="back" type="button"><span aria-hidden="true">‹</span> Библиотека</button>
+        <h1 id="book-title"></h1>
+        <div class="reading-settings" role="group" aria-label="Оформление страницы">
+        <button id="smaller" type="button" aria-label="Уменьшить шрифт">А−</button>
+        <button id="larger" type="button" aria-label="Увеличить шрифт">А+</button>
+        <button id="theme" type="button" aria-label="Ночная тема" aria-pressed="false">◐</button>
+        </div>
+      </header>
+      <div id="paper" tabindex="0" aria-label="Страница книги. Нажмите Enter, чтобы показать или скрыть панель управления.">
+        <canvas id="page" role="img" aria-label="Страница книги"></canvas>
+      </div>
+      <footer class="toolbar navigation" id="reader-footer">
+        <button id="prev" type="button">← <span>Назад</span></button>
+        <output id="progress"></output>
+        <button id="next" type="button"><span>Дальше</span> →</button>
+      </footer>
+    </section>
+    <p id="status" role="status" hidden></p>
+  </main>
+</body>
+</html>
