@@ -34,20 +34,27 @@
     </section>
     <section id="reader" data-immersive hidden aria-labelledby="book-title">
       <div id="paper" tabindex="0" aria-label="Касание сверху — назад, снизу — вперёд, в центре — меню. С клавиатуры — стрелки и Enter.">
-        <canvas id="page" role="img" aria-label="Страница книги"></canvas>
-        <div id="selection" aria-hidden="true"></div>
+        <div id="page-surface">
+          <canvas id="page" role="img" aria-label="Страница книги"></canvas>
+          <div id="selection" aria-hidden="true"></div>
+          <div id="page-labels" aria-hidden="true"></div>
+        </div>
       </div>
       <header class="toolbar" id="reader-header" inert>
-        <button id="back" type="button">Библиотека</button>
+        <button id="back" type="button" aria-label="Вернуться в библиотеку">‹ <span>Библиотека</span></button>
         <h1 id="book-title"></h1>
-        <button id="toc-button" type="button">Оглавление</button>
-        <button id="reader-settings" type="button" aria-label="Настройки чтения">Аа</button>
+        <button id="bookmark" type="button" aria-pressed="false">Закладка</button>
       </header>
       <footer class="toolbar" id="reader-footer" inert>
-        <output id="progress"></output>
-        <input id="scrubber" type="range" min="0" value="0" aria-label="Положение в книге">
+        <div class="reader-position">
+          <output id="progress"></output>
+          <input id="scrubber" type="range" min="0" value="0" aria-label="Положение в книге">
+        </div>
+        <button id="toc-button" type="button">Навигация</button>
+        <button id="reader-settings" type="button" aria-label="Настройки чтения">Аа</button>
       </footer>
       <div id="selection-tools" hidden>
+        <button id="highlight" type="button">Сохранить цитату</button>
         <button id="copy" type="button">Копировать</button>
         <button id="select-all" type="button">Выделить всё</button>
         <button id="report" type="button">Ошибка</button>
@@ -56,15 +63,28 @@
     </section>
     <dialog id="settings">
       <form method="dialog" class="sheet">
-        <header><h2>Настройки</h2><button value="close">Готово</button></header>
-        <label>Шрифт <select id="font"></select></label>
-        <label>Размер текста <input id="font-size" type="range" min="16" max="46" step="1"></label>
-        <label>Колонки <select id="columns"><option value="1">Одна</option><option value="2">Две</option></select></label>
-        <label>Листание <select id="scroll"><option value="false">Страницы</option><option value="true">Прокрутка</option></select></label>
-        <label>Оформление <select id="theme"><option value="auto">Авто</option><option value="day">День</option><option value="night">Ночь</option></select></label>
-        <label>Бионическое чтение <input id="bionic" type="checkbox"></label>
-        <label>Яркость страницы <input id="brightness" type="range" min="25" max="100"></label>
-        <label>Свои шрифты <input id="font-files" type="file" multiple accept=".ttf,.otf"></label>
+        <header><h2>Оформление</h2><button value="close">Готово</button></header>
+        <div class="quick-type" role="group" aria-label="Размер текста">
+          <button id="type-smaller" type="button" aria-label="Уменьшить шрифт">А−</button>
+          <output id="size-readout"></output>
+          <button id="type-larger" type="button" aria-label="Увеличить шрифт">А+</button>
+        </div>
+        <label class="brightness-row">Яркость <input id="brightness" type="range" min="25" max="100"></label>
+        <div class="theme-choices" role="group" aria-label="Тема">
+          <button type="button" data-theme-value="auto"><b>Аа</b>Система</button>
+          <button type="button" data-theme-value="day"><b>Аа</b>Светлая</button>
+          <button type="button" data-theme-value="night"><b>Аа</b>Тёмная</button>
+        </div>
+        <details id="layout-settings">
+          <summary>Шрифт и вёрстка</summary>
+          <label>Шрифт <select id="font"></select></label>
+          <label>Колонки <select id="columns"><option value="1">Одна</option><option value="2">Две</option></select></label>
+          <label>Листание <select id="scroll"><option value="false">Страницы</option><option value="true">Прокрутка</option></select></label>
+          <label>Поля <select id="margins"><option value="compact">Узкие</option><option value="book">Книжные</option><option value="wide">Широкие</option></select></label>
+          <label>Межстрочный интервал <select id="line-spacing"><option value="tight">Плотный</option><option value="normal">Обычный</option><option value="loose">Свободный</option></select></label>
+          <label>Бионическое чтение <input id="bionic" type="checkbox"></label>
+          <label>Свои шрифты <input id="font-files" type="file" multiple accept=".ttf,.otf"></label>
+        </details>
         <button id="recent-report" type="button" hidden>Последний отчёт</button>
         <p class="build-info">Сборка <code>__BUILD__</code> · <a href="./update.html">Проверить обновления</a></p>
       </form>

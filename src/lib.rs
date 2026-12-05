@@ -92,15 +92,18 @@ impl Reader {
         custom: Vec<Uint8Array>,
         bionic: bool,
         scroll: bool,
-        top: f32,
+        vertical_margin: f32,
+        horizontal_margin: f32,
+        line_spacing: f32,
     ) -> Result<Reader, String> {
         let fonts = fonts(family, custom)?;
         let width = width.clamp(120, 2400) as f32;
         let height = height.clamp(260, 3200) as f32;
         let step = font_size.clamp(14.0, 100.0) * 1080.0 / width;
         let mut geometry = Geometry::new(width, height, step, fonts.faces[0].x_height, scroll);
-        geometry.margin_x = (width * 0.029).max(font_size * 0.34);
-        geometry.margin_y = top.max(font_size * 0.55);
+        geometry.margin_x = horizontal_margin.max(font_size * 0.35).min(width * 0.22);
+        geometry.margin_y = vertical_margin.clamp(font_size * 0.5, height * 0.2);
+        geometry.leading = line_spacing * font_size / geometry.font_size;
         geometry.bionic = bionic;
         let book = Book::open(bytes, fonts, geometry)?;
         if book.page_count() == 0 {
@@ -124,6 +127,24 @@ impl Reader {
             self.book.page(page).map(|p| p.start).unwrap_or_default()
         };
         vec![position.block, position.offset]
+    }
+
+    pub fn position_at_text(&self, mut offset: usize) -> Vec<u32> {
+        for (index, block) in self.book.doc.blocks.iter().enumerate() {
+            let text = block.text();
+            let mut utf16 = 0;
+            let mut chars = 0;
+            for character in text.chars() {
+                if utf16 >= offset {
+                    return vec![index as u32, chars];
+                }
+                utf16 += character.len_utf16();
+                chars += 1;
+            }
+            if offset <= utf16 { return vec![index as u32, chars]; }
+            offset = offset.saturating_sub(utf16 + 2);
+        }
+        vec![0, 0]
     }
 
     pub fn top(&self, page: usize, block: u32, offset: u32) -> f32 {
