@@ -9,7 +9,7 @@ let total;
 
 function load(file, next) {
   const instance = new Reader(file, next.width, next.height, next.size, next.family,
-    next.custom ?? [], next.bionic, next.scroll, next.top);
+    next.custom ?? [], next.bionic, next.scroll, next.verticalMargin, next.horizontalMargin, next.lineSpacing);
   reader?.free();
   reader = instance;
   bytes = file;
@@ -66,7 +66,8 @@ function draw(location, dark) {
   const end = Math.min(count, location + columns * stride);
   return {
     location, count, limit, stride, end, width, height, parts, scroll,
-    page, time: reader.footer(page, top),
+    page, time: reader.footer(page, top), horizontalMargin: geometry.horizontalMargin,
+    verticalMargin: geometry.verticalMargin,
     position: [...reader.position(page, top)],
   };
 }
@@ -94,6 +95,10 @@ self.onmessage = async ({ data: { id, action, args } }) => {
       if (args.position) value.image = draw(atPosition(args.position), args.dark);
     } else if (action === 'page' || action === 'chapter') {
       value = draw(action === 'chapter' ? (starts[args.page] ?? args.page) : args.location, args.dark);
+    } else if (action === 'position') {
+      value = draw(atPosition(args.position), args.dark);
+    } else if (action === 'textPosition') {
+      value = [...reader.position_at_text(args.offset)];
     } else if (action === 'note') {
       const note = reader.note_at(args.page, args.x, args.y);
       value = note ? { text: reader.note_text(note), pixels: reader.note_pixels(note, args.dark), width: geometry.width } : null;

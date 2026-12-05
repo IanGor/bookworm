@@ -89,6 +89,20 @@ function passStringToWasm0(arg, malloc, realloc) {
     return ptr;
 }
 
+let cachedUint32ArrayMemory0 = null;
+
+function getUint32ArrayMemory0() {
+    if (cachedUint32ArrayMemory0 === null || cachedUint32ArrayMemory0.byteLength === 0) {
+        cachedUint32ArrayMemory0 = new Uint32Array(wasm.memory.buffer);
+    }
+    return cachedUint32ArrayMemory0;
+}
+
+function getArrayU32FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getUint32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
+}
+
 function passArray8ToWasm0(arg, malloc) {
     const ptr = malloc(arg.length * 1, 1) >>> 0;
     getUint8ArrayMemory0().set(arg, ptr / 1);
@@ -141,20 +155,6 @@ function getArrayF32FromWasm0(ptr, len) {
     return getFloat32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
 }
 
-let cachedUint32ArrayMemory0 = null;
-
-function getUint32ArrayMemory0() {
-    if (cachedUint32ArrayMemory0 === null || cachedUint32ArrayMemory0.byteLength === 0) {
-        cachedUint32ArrayMemory0 = new Uint32Array(wasm.memory.buffer);
-    }
-    return cachedUint32ArrayMemory0;
-}
-
-function getArrayU32FromWasm0(ptr, len) {
-    ptr = ptr >>> 0;
-    return getUint32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
-}
-
 const ReaderFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_reader_free(ptr >>> 0, 1));
@@ -202,6 +202,16 @@ export class Reader {
         return ret >>> 0;
     }
     /**
+     * @param {number} offset
+     * @returns {Uint32Array}
+     */
+    position_at_text(offset) {
+        const ret = wasm.reader_position_at_text(this.__wbg_ptr, offset);
+        var v1 = getArrayU32FromWasm0(ret[0], ret[1]).slice();
+        wasm.__wbindgen_free(ret[0], ret[1] * 4, 4);
+        return v1;
+    }
+    /**
      * @param {Uint8Array} bytes
      * @param {number} width
      * @param {number} height
@@ -210,16 +220,18 @@ export class Reader {
      * @param {Uint8Array[]} custom
      * @param {boolean} bionic
      * @param {boolean} scroll
-     * @param {number} top
+     * @param {number} vertical_margin
+     * @param {number} horizontal_margin
+     * @param {number} line_spacing
      */
-    constructor(bytes, width, height, font_size, family, custom, bionic, scroll, top) {
+    constructor(bytes, width, height, font_size, family, custom, bionic, scroll, vertical_margin, horizontal_margin, line_spacing) {
         const ptr0 = passArray8ToWasm0(bytes, wasm.__wbindgen_malloc);
         const len0 = WASM_VECTOR_LEN;
         const ptr1 = passStringToWasm0(family, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len1 = WASM_VECTOR_LEN;
         const ptr2 = passArrayJsValueToWasm0(custom, wasm.__wbindgen_malloc);
         const len2 = WASM_VECTOR_LEN;
-        const ret = wasm.reader_new(ptr0, len0, width, height, font_size, ptr1, len1, ptr2, len2, bionic, scroll, top);
+        const ret = wasm.reader_new(ptr0, len0, width, height, font_size, ptr1, len1, ptr2, len2, bionic, scroll, vertical_margin, horizontal_margin, line_spacing);
         if (ret[2]) {
             throw takeFromExternrefTable0(ret[1]);
         }

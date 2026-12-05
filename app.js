@@ -5,6 +5,7 @@ const byId = id => document.getElementById(id);
 const library = byId('library');
 const reader = byId('reader');
 const paper = byId('paper');
+const surface = byId('page-surface');
 const canvas = byId('page');
 const context = canvas.getContext('2d', { alpha: false });
 const fileInput = byId('files');
@@ -16,7 +17,7 @@ const storedTheme = localStorage.getItem('bookworm-dark');
 const defaults = {
   font: 'PT Serif', size: Number(localStorage.getItem('bookworm-font-size')) || 22,
   columns: 1, scroll: false, theme: storedTheme === null ? 'auto' : storedTheme === 'true' ? 'night' : 'day',
-  bionic: false, brightness: 100,
+  bionic: false, brightness: 100, margins: 'book', lineSpacing: 'normal',
 };
 const settings = { ...defaults, ...JSON.parse(localStorage.getItem('bookworm-settings') ?? '{}') };
 const builtIn = ['PT Serif', 'PT Sans', 'Charis SIL', 'Literata'];
@@ -34,6 +35,8 @@ let cells = [];
 let pointer;
 let scrollTarget;
 let resizeTimer;
+let draftSize;
+let draftTheme;
 
 const dark = () => settings.theme === 'night' || (settings.theme === 'auto' && mediaTheme.matches);
 
@@ -88,19 +91,35 @@ function call(action, args, transfers = []) {
   });
 }
 
+const marginSizes = {
+  compact: { outer: .037, inner: .024, vertical: .074 },
+  book: { outer: .061, inner: .033, vertical: .105 },
+  wide: { outer: .083, inner: .045, vertical: .12 },
+};
+const lineSpacing = { tight: 1.19, normal: 1.28, loose: 1.47 };
+
 function geometry() {
   const scale = Math.min(devicePixelRatio || 1, 2);
   const own = ownFonts.find(font => font.id === settings.font);
+  const margins = marginSizes[settings.margins] ?? marginSizes.book;
+  const spread = settings.columns === 2;
+  const columnLayout = spread ? margins.outer - margins.inner : 0;
+  surface.style.setProperty('--spread-inset', columnLayout * 100 + '%');
+  const width = Math.max(120, Math.min(2400, Math.floor(surface.clientWidth * scale / settings.columns)));
+  const height = Math.max(260, Math.min(3200, Math.round(surface.clientHeight * scale)));
+  const size = settings.size * scale;
+  let horizontalMargin = (spread ? margins.inner : margins.outer) * paper.clientWidth * scale;
+  if (!spread) horizontalMargin = Math.max(horizontalMargin, (width - size * 39) / 2);
   return {
-    width: Math.max(120, Math.min(2400, Math.floor(paper.clientWidth * scale / settings.columns))),
-    height: Math.max(260, Math.min(3200, Math.round(paper.clientHeight * scale))),
-    size: settings.size * scale,
+    width, height, size,
+    horizontalMargin: Math.ceil(Math.min(horizontalMargin, width * .22)),
+    verticalMargin: Math.ceil(settings.scroll ? size * .72 : height * margins.vertical),
+    lineSpacing: lineSpacing[settings.lineSpacing] ?? lineSpacing.normal,
     columns: settings.columns,
     family: own?.id ?? (builtIn.includes(settings.font) ? settings.font : defaults.font),
     custom: own?.faces.map(bytes => new Uint8Array(bytes)),
     bionic: settings.bionic,
     scroll: settings.scroll,
-    top: 0,
   };
 }
 
@@ -125,9 +144,51 @@ function setToc(raw) {
     const [level, page, title] = line.split('\t');
     return { level: Number(level), page: Number(page), title };
   });
-  byId('toc-button').disabled = TOC.length === 0;
+
 }
 
+function chapterAt(page) {
+  return TOC.findLast(entry => entry.page <= page)?.title;
+}
+
+function updatePageLabels(frame, percent) {
+  const labels = byId('page-labels');
+  labels.replaceChildren();
+  labels.style.setProperty('--columns', frame.parts.length);
+  labels.style.setProperty('--text-inset', 100 * frame.horizontalMargin / frame.width + '%');
+  labels.style.setProperty('--vertical-band', 50 * frame.verticalMargin / frame.height + '%');
+  for (const [index, column] of frame.parts.entries()) {
+    const label = document.createElement('div');
+    if (column.length) {
+      const current = column[0].page;
+      const title = document.createElement('span');
+      title.textContent = frame.parts.length === 2 && index === 0 ? active.title : chapterAt(current) ?? active.title;
+      label.append(title);
+      if (!frame.scroll) {
+        const number = document.createElement('small');
+        number.textContent = String(frame.location + index + 1);
+        label.append(number);
+      } else if (index === 0) {
+        const progress = document.createElement('small');
+        progress.textContent = percent + '%';
+        label.append(progress);
+      }
+    }
+    labels.append(label);
+  }
+  labels.hidden = frame.scroll;
+  updateBookmark();
+}
+
+function bookmarkAtPosition() {
+  return (active?.bookmarks ?? []).findIndex(mark => mark.position.every((part, i) => part === image?.position[i]));
+}
+
+function updateBookmark() {
+  const marked = bookmarkAtPosition() >= 0;
+  byId('bookmark').setAttribute('aria-pressed', String(marked));
+  byId('bookmark').textContent = marked ? 'В закладках' : 'Закладка';
+}
 async function paint(frame, persist = true) {
   const { width, height, parts } = frame;
   canvas.width = width * parts.length;
@@ -142,12 +203,14 @@ async function paint(frame, persist = true) {
   });
   image = frame;
   const percent = Math.min(100, Math.round(frame.end * 100 / frame.count));
+  updatePageLabels(frame, percent);
   byId('progress').textContent = [percent + '%', frame.time].filter(Boolean).join(' · ');
   byId('scrubber').max = frame.limit;
   byId('scrubber').value = frame.location;
   canvas.setAttribute('aria-label', frame.scroll ? 'Прочитано ' + percent + '%' :
     'Страница ' + (frame.location + 1) + ' из ' + frame.count);
-  if (selection) await refreshSelection();
+  if (selection || active.highlights?.length) await refreshSelection();
+  else drawSelection();
   if (persist) {
     active.position = frame.position;
     active.percent = Math.max(1, percent);
@@ -220,30 +283,45 @@ function showSettings() {
     ...ownFonts.map(item => new Option(item.name, item.id)),
   ]);
   font.value = settings.font;
-  byId('font-size').value = settings.size;
+  draftSize = settings.size;
+  draftTheme = settings.theme;
+  syncQuickSettings();
   byId('columns').value = settings.columns;
   byId('scroll').value = settings.scroll;
-  byId('theme').value = settings.theme;
+  byId('margins').value = settings.margins;
+  byId('line-spacing').value = settings.lineSpacing;
   byId('bionic').checked = settings.bionic;
   byId('brightness').value = settings.brightness;
   byId('recent-report').hidden = !lastReport;
+  byId('layout-settings').open = false;
   settingsDialog.showModal();
+}
+
+function syncQuickSettings() {
+  byId('size-readout').textContent = draftSize;
+  byId('type-smaller').disabled = draftSize <= 16;
+  byId('type-larger').disabled = draftSize >= 46;
+  for (const tile of settingsDialog.querySelectorAll('[data-theme-value]')) {
+    tile.setAttribute('aria-pressed', String(tile.dataset.themeValue === draftTheme));
+  }
 }
 
 async function applySettings() {
   const previous = { ...settings };
   Object.assign(settings, {
     font: byId('font').value || settings.font,
-    size: Number(byId('font-size').value),
+    size: draftSize,
     columns: Number(byId('columns').value),
     scroll: byId('scroll').value === 'true',
-    theme: byId('theme').value,
+    theme: draftTheme,
+    margins: byId('margins').value,
+    lineSpacing: byId('line-spacing').value,
     bionic: byId('bionic').checked,
     brightness: Number(byId('brightness').value),
   });
   updateAppearance();
   try {
-    if (active && ['font', 'size', 'columns', 'scroll', 'bionic'].some(key => settings[key] !== previous[key])) {
+    if (active && ['font', 'size', 'columns', 'scroll', 'bionic', 'margins', 'lineSpacing'].some(key => settings[key] !== previous[key])) {
       await repaginate();
     } else if (active && settings.theme !== previous.theme) {
       await paint(await call('page', { location: image.location, dark: dark() }), false);
@@ -254,6 +332,20 @@ async function applySettings() {
     updateAppearance();
     throw error;
   }
+}
+
+let settingsTimer;
+
+function queueSettings() {
+  clearTimeout(settingsTimer);
+  const apply = () => {
+    if (busy) {
+      settingsTimer = setTimeout(apply, 100);
+      return;
+    }
+    void run(applySettings);
+  };
+  settingsTimer = setTimeout(apply, 80);
 }
 
 async function installFonts(files) {
@@ -290,27 +382,92 @@ function showReaderDialog(title, body) {
 }
 
 function showToc() {
-  if (!active || busy || !TOC.length) return;
-  const list = document.createElement('ol');
+  if (!active || busy) return;
+  const panel = document.createElement('div');
+  const subtitle = document.createElement('p');
+  subtitle.className = 'navigation-position';
+  subtitle.textContent = image.scroll ? byId('progress').textContent :
+    'Страница ' + (image.location + 1) + ' из ' + image.count;
+  const tabs = document.createElement('div');
+  tabs.className = 'navigation-tabs';
+  tabs.setAttribute('role', 'group');
+  tabs.setAttribute('aria-label', 'Разделы навигации');
+  const list = document.createElement('ul');
   list.className = 'toc';
-  const current = TOC.findLastIndex(entry => entry.page <= image.page);
-  TOC.forEach((entry, index) => {
-    const item = document.createElement('li');
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = entry.title;
-    button.style.paddingInlineStart = (.75 + Math.min(entry.level, 5) * .55) + 'rem';
-    if (current === index) button.setAttribute('aria-current', 'location');
-    button.onclick = () => {
-      readerDialog.close();
-      void run(async () => paint(await call('chapter', { page: entry.page, dark: dark() })));
-    };
-    item.append(button);
-    list.append(item);
+  const sections = [
+    { name: 'Главы', empty: 'В этой книге нет оглавления.' },
+    { name: 'Закладки', empty: 'Закладок пока нет.', stored: 'bookmarks' },
+    { name: 'Цитаты', empty: 'Сохранённых цитат пока нет.', stored: 'highlights' },
+  ];
+
+  function display(index) {
+    const section = sections[index];
+    const entries = section.stored ? active[section.stored] ?? [] : TOC;
+    const current = section.stored ? -1 : TOC.findLastIndex(entry => entry.page <= image.page);
+    for (const [tabIndex, tab] of [...tabs.children].entries()) {
+      tab.setAttribute('aria-pressed', String(tabIndex === index));
+    }
+    list.replaceChildren();
+    if (!entries.length) {
+      const empty = document.createElement('li');
+      empty.className = 'navigation-empty';
+      empty.textContent = section.empty;
+      list.append(empty);
+      return;
+    }
+    entries.forEach((entry, entryIndex) => {
+      const item = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      const text = document.createElement('span');
+      text.textContent = entry.title ?? entry.label;
+      const place = document.createElement('small');
+      place.textContent = entry.labelPosition ?? (image.scroll ? '' : String(entry.page + 1));
+      button.append(text, place);
+      if (entry.level) button.style.paddingInlineStart = (.75 + Math.min(entry.level - 1, 5) * .55) + 'rem';
+      if (current === entryIndex) button.setAttribute('aria-current', 'location');
+      button.onclick = () => {
+        readerDialog.close();
+        void run(async () => paint(await call(section.stored ? 'position' : 'chapter', {
+          position: entry.position, page: entry.page, dark: dark(),
+        })));
+      };
+      item.append(button);
+      if (section.stored) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'remove-mark';
+        remove.textContent = '×';
+        remove.setAttribute('aria-label', index === 1 ? 'Удалить закладку' : 'Удалить цитату');
+        remove.onclick = () => void run(async () => {
+          active[section.stored].splice(entryIndex, 1);
+          await saveBook(active);
+          updateBookmark();
+          drawSelection();
+          display(index);
+        });
+        item.append(remove);
+      }
+      list.append(item);
+    });
+  }
+
+  sections.forEach((section, index) => {
+    const tab = document.createElement('button');
+    tab.type = 'button';
+    tab.textContent = section.name;
+    tab.onclick = () => display(index);
+    tabs.append(tab);
   });
-  showReaderDialog('Оглавление', list);
+  const primary = TOC.length ? 0 : 1;
+  panel.append(subtitle, tabs, list);
+  readerDialog.classList.add('reader-navigation');
+  display(primary);
+  showReaderDialog(active.title, panel);
   list.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
 }
+
+readerDialog.addEventListener('close', () => readerDialog.classList.remove('reader-navigation'));
 
 function point(event) {
   const rect = canvas.getBoundingClientRect();
@@ -366,17 +523,21 @@ function drawSelection() {
   const overlay = byId('selection');
   overlay.replaceChildren();
   byId('selection-tools').hidden = !selection;
-  if (!selection) return;
-  const [start, end] = selection;
+  const highlights = active?.highlights ?? [];
+  if (!selection && !highlights.length) return;
+  const [start, end] = selection ?? [-1, -1];
   for (const [a, b, x1, y1, x2, y2] of cells) {
-    if (a >= end || b <= start) continue;
+    const selected = a < end && b > start;
+    const saved = highlights.some(mark => a < mark.end && b > mark.start);
+    if (!selected && !saved) continue;
     const mark = document.createElement('span');
     mark.style.left = 100 * x1 / canvas.width + '%';
     mark.style.top = 100 * y1 / canvas.height + '%';
     mark.style.width = 100 * (x2 - x1) / canvas.width + '%';
     mark.style.height = 100 * (y2 - y1) / canvas.height + '%';
-    if (a === start) mark.classList.add('range-start');
-    if (b === end) mark.classList.add('range-end');
+    if (!selected) mark.classList.add('saved-highlight');
+    if (selected && a === start) mark.classList.add('range-start');
+    if (selected && b === end) mark.classList.add('range-end');
     overlay.append(mark);
   }
 }
@@ -442,7 +603,7 @@ fileInput.onchange = () => {
     file,
     geometry: {
       width: 720, height: 900, size: 22, family: defaults.font,
-      columns: 1, bionic: false, scroll: false, top: 0,
+      columns: 1, bionic: false, scroll: false, horizontalMargin: 40, verticalMargin: 70, lineSpacing: 1.28,
     },
   }, [file])), 'Добавляем книги…');
 };
@@ -463,20 +624,42 @@ byId('back').onclick = () => void run(async () => {
 byId('library-settings').onclick = showSettings;
 byId('reader-settings').onclick = showSettings;
 byId('toc-button').onclick = showToc;
+byId('bookmark').onclick = () => void run(async () => {
+  if (!active || !image) return;
+  const marks = active.bookmarks ?? [];
+  const index = bookmarkAtPosition();
+  if (index >= 0) marks.splice(index, 1);
+  else marks.push({
+    position: image.position,
+    label: chapterAt(image.page) ?? active.title,
+    labelPosition: image.scroll ? byId('progress').textContent.split(' · ')[0] : 'Стр. ' + (image.location + 1),
+  });
+  active.bookmarks = marks;
+  await saveBook(active);
+  updateBookmark();
+});
+byId('type-smaller').onclick = () => { draftSize = Math.max(16, draftSize - 2); syncQuickSettings(); queueSettings(); };
+byId('type-larger').onclick = () => { draftSize = Math.min(46, draftSize + 2); syncQuickSettings(); queueSettings(); };
+for (const tile of settingsDialog.querySelectorAll('[data-theme-value]')) {
+  tile.onclick = () => { draftTheme = tile.dataset.themeValue; syncQuickSettings(); queueSettings(); };
+}
 byId('scrubber').oninput = event => {
   const value = Number(event.target.value);
   const percent = Math.round(Math.min(image.count, value + image.stride * image.parts.length) * 100 / image.count);
   byId('progress').textContent = percent + '%';
 };
 byId('scrubber').onchange = event => go(Number(event.target.value));
-settingsDialog.onclose = () => void run(applySettings);
+settingsDialog.onclose = queueSettings;
+for (const id of ['font', 'columns', 'scroll', 'margins', 'line-spacing', 'bionic']) {
+  byId(id).onchange = queueSettings;
+}
 byId('font-files').onchange = event => {
   const files = [...event.target.files];
   event.target.value = '';
   if (!files.length) return;
   const done = settingsDialog.querySelector('button');
   done.disabled = true;
-  void installFonts(files).catch(error => alert(error.message)).finally(() => { done.disabled = false; });
+  void installFonts(files).then(queueSettings).catch(error => alert(error.message)).finally(() => { done.disabled = false; });
 };
 byId('brightness').oninput = event => paper.style.setProperty('--reading-brightness', Number(event.target.value) / 100);
 mediaTheme.addEventListener('change', () => {
@@ -537,6 +720,22 @@ function reportSelection() {
   showReaderDialog('Ошибка вёрстки', body);
 }
 byId('copy').onclick = () => void copyText();
+byId('highlight').onclick = () => void run(async () => {
+  if (!active || !selection) return;
+  const [start, end] = selection;
+  const excerpt = wholeText.slice(start, end).replace(/\s+/g, ' ').trim();
+  if (!excerpt) return;
+  const saved = active.highlights ??= [];
+  if (!saved.some(mark => mark.start === start && mark.end === end)) {
+    saved.push({
+      start, end,
+      position: await call('textPosition', { offset: start }),
+      label: excerpt.length > 420 ? excerpt.slice(0, 420) + '…' : excerpt,
+    });
+    await saveBook(active);
+  }
+  clearSelection();
+});
 byId('select-all').onclick = () => {
   selection = [0, wholeText.length];
   drawSelection();
@@ -590,7 +789,7 @@ paper.addEventListener('pointerdown', event => {
     x: event.clientX, y: event.clientY, location: image.location,
     lastY: event.clientY, lastTime: performance.now(), speed: 0,
     started: performance.now(), size: settings.size, brightness: settings.brightness,
-    fraction: at.x / canvas.width,
+    fraction: (event.clientX - paper.getBoundingClientRect().left) / paper.clientWidth,
   };
   if (selection) {
     const cell = nearestCell(at);
