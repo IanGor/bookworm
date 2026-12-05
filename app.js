@@ -695,7 +695,19 @@ void run(async () => {
   await listBooks();
 });
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {
+  const update = byId('update-available');
+  update.onclick = () => { if (!busy) location.assign('./update.html'); };
+  navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(registration => {
+    const showUpdate = () => { update.hidden = !registration.waiting || !navigator.serviceWorker.controller; };
+    const watch = () => registration.installing?.addEventListener('statechange', showUpdate);
+    registration.addEventListener('updatefound', watch);
+    navigator.serviceWorker.addEventListener('controllerchange', showUpdate);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void registration.update().catch(() => {});
+    });
+    watch();
+    showUpdate();
+  }).catch(() => {
     showStatus('Не удалось подготовить приложение для запуска офлайн.');
   });
 }

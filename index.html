@@ -17,6 +17,7 @@
       <header class="library-header">
         <span class="brand">Bookworm</span>
         <div class="library-actions">
+          <button id="update-available" type="button" class="primary" hidden>Обновить</button>
           <button id="library-settings" type="button">Настройки</button>
           <button id="import" class="primary" type="button"><span aria-hidden="true">＋</span> Добавить книги</button>
         </div>
@@ -65,6 +66,7 @@
         <label>Яркость страницы <input id="brightness" type="range" min="25" max="100"></label>
         <label>Свои шрифты <input id="font-files" type="file" multiple accept=".ttf,.otf"></label>
         <button id="recent-report" type="button" hidden>Последний отчёт</button>
+        <p class="build-info">Сборка <code>e652aae411048a3b</code> · <a href="./update.html">Проверить обновления</a></p>
       </form>
     </dialog>
     <dialog id="reader-dialog"><form method="dialog" class="sheet">
