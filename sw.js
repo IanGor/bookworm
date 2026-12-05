@@ -1,11 +1,11 @@
 const prefix = 'bookworm-' + self.registration.scope + '-';
-const key = prefix + '047fe9b659cfb51a';
+const key = prefix + '29ea632313b9a1d8';
 const cacheFiles = [
-  './', './index.html', './style.css', './app.js', './db.js', './worker.js',
+  './', './index.html', './style.css', './app.js', './db.js', './worker.js', './library.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './engine/bookworm_web.js', './engine/bookworm_web_bg.wasm',
   './licenses/BookwormEngine', './licenses/NOTICE',
-  './licenses/OFL-ptserif.txt', './licenses/OFL-liberation.txt',
+  './licenses/OFL-ptserif.txt', './licenses/OFL-liberation.txt', './licenses/OFL-charissil.txt', './licenses/OFL-literata.txt',
 ];
 
 self.addEventListener('install', event => {

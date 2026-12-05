@@ -26,3 +26,11 @@ export const addBook = (book, file) => transact(['books', 'files'], 'readwrite',
   store('books').add(book);
   store('files').add(file, book.id);
 });
+export const deleteBook = id => transact(['books', 'files'], 'readwrite', store => {
+  store('books').delete(id);
+  store('files').delete(id);
+});
+export const customFonts = () => transact(['files'], 'readonly', store => store('files').get('custom-fonts'));
+export const saveFonts = fonts => transact(['files'], 'readwrite', store => store('files').put(fonts, 'custom-fonts'));
+export const latestReport = () => transact(['files'], 'readonly', store => store('files').get('last-report'));
+export const saveReport = report => transact(['files'], 'readwrite', store => store('files').put(report, 'last-report'));

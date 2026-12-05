@@ -157,3 +157,111 @@ canvas { display: block; width: 100%; height: 100%; }
   overflow-wrap: anywhere;
 }
 @media (prefers-reduced-motion: reduce) { .toolbar { transition: none; } }
+
+.library-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+#filter-row { display: inline-flex; gap: .45rem; align-items: center; margin: 0 0 1.15rem; color: var(--muted); }
+#books li { position: relative; }
+.book-actions {
+  position: absolute;
+  top: .25rem;
+  right: .25rem;
+  margin: 0;
+  padding: 0;
+  background: #1d1b19c9;
+  color: white;
+  border-radius: 50%;
+  font-size: 1.2rem;
+}
+.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#reader { display: block; position: relative; overflow: hidden; }
+#paper {
+  position: absolute;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  width: auto;
+  margin: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  filter: brightness(var(--reading-brightness, 1));
+}
+#paper:focus-visible { outline: none; }
+#reader .toolbar {
+  position: absolute;
+  inset-inline: max(.45rem, env(safe-area-inset-left)) max(.45rem, env(safe-area-inset-right));
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: .9rem;
+  z-index: 1;
+  box-shadow: 0 4px 16px #211b1426;
+}
+#reader-header { top: max(.45rem, env(safe-area-inset-top)); padding: .2rem .4rem; }
+#reader-footer { bottom: max(.45rem, env(safe-area-inset-bottom)); gap: .85rem; padding: .6rem .85rem; }
+#reader-footer output { flex-shrink: 0; font-size: .8rem; }
+#scrubber { width: 100%; min-width: 0; }
+#reader[data-immersive] .toolbar { visibility: hidden; }
+#selection { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
+#selection span { position: absolute; background: #6592d25c; }
+#selection .range-start { border-left: 2px solid #6c94ce; }
+#selection .range-end { border-right: 2px solid #6c94ce; }
+#selection-tools {
+  display: flex;
+  position: absolute;
+  z-index: 2;
+  bottom: max(4.5rem, calc(env(safe-area-inset-bottom) + 4rem));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  transform: translateX(-50%);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: .8rem;
+  padding: .25rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+#selection-tools button { padding-inline: .5rem; }
+dialog {
+  width: min(36rem, calc(100vw - 1.2rem));
+  max-height: 85dvh;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--background);
+  color: var(--ink);
+  box-shadow: 0 12px 45px #211b1440;
+  padding: 0;
+}
+dialog::backdrop { background: #17151272; }
+.sheet { padding: .85rem 1rem 1rem; }
+.sheet header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.sheet h2 { margin: .25rem 0 .6rem; font: 500 1.65rem Georgia, serif; }
+.sheet button { color: var(--accent); }
+.sheet button.primary { color: var(--on-accent); }
+.sheet label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 3rem;
+  gap: .4rem;
+  padding: .45rem 0;
+  border-top: 1px solid var(--line);
+}
+.sheet input, .sheet select, .sheet textarea { font: inherit; max-width: 100%; }
+.sheet input[type=range], input[type=checkbox], #scrubber { accent-color: var(--accent); }
+.sheet input:not([type]), .sheet select, .sheet textarea {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: .35rem;
+  padding: .4rem;
+}
+.sheet textarea { display: block; min-height: 8rem; width: 100%; }
+.sheet-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .3rem; padding-top: .55rem; }
+#info-delete { color: #b64b3a; }
+.toc, #info-results { list-style: none; margin: 0; padding: 0; }
+.toc button, #info-results button { display: block; width: 100%; text-align: left; }
+.toc button[aria-current] { background: var(--surface); font-weight: 650; }
+.note-text { white-space: pre-wrap; font: 1.15rem/1.5 Georgia, serif; }
+
+canvas.note-text { width: auto; max-width: 100%; height: auto; margin: auto; }
