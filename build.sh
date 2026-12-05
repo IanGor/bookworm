@@ -27,6 +27,6 @@ cp "$engine/NOTICE" "$engine/fonts/OFL-ptserif.txt" "$engine/fonts/OFL-liberatio
 touch "$stage/.nojekyll"
 chmod -R a+rX "$stage"
 build_hash=$(cd "$stage" && find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)
-sed -i "s/__BUILD__/$build_hash/" "$stage/sw.js"
+sed -i "s/__BUILD__/$build_hash/" "$stage/sw.js" "$stage/index.html"
 rm -rf dist
 mv "$stage" dist

@@ -2,14 +2,32 @@ const prefix = 'bookworm-' + self.registration.scope + '-';
 const key = prefix + '__BUILD__';
 const cacheFiles = [
   './', './index.html', './style.css', './app.js', './db.js', './worker.js', './library.js',
+  './update.html', './update.js',
   './manifest.webmanifest', './icon-192.png', './icon-512.png',
   './engine/bookworm_web.js', './engine/bookworm_web_bg.wasm',
   './licenses/BookwormEngine', './licenses/NOTICE',
   './licenses/OFL-ptserif.txt', './licenses/OFL-liberation.txt', './licenses/OFL-charissil.txt', './licenses/OFL-literata.txt',
 ];
 
+const upgradePage = new URL('./update.html', self.registration.scope);
+
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(key).then(cache => cache.addAll(cacheFiles.map(path => new Request(new URL(path, self.registration.scope), { cache: 'reload' })))));
+  event.waitUntil((async () => {
+    const priorKeys = (await caches.keys()).filter(name => name.startsWith(prefix) && name !== key);
+    const cache = await caches.open(key);
+    await cache.addAll(cacheFiles.map(path => new Request(new URL(path, self.registration.scope), {
+      cache: 'reload',
+    })));
+    // Versions predating the update prompt cannot activate a waiting worker themselves.
+    if (priorKeys.length) {
+      const prior = await Promise.all(priorKeys.map(async name => (await caches.open(name)).match(upgradePage)));
+      if (prior.every(response => !response)) await self.skipWaiting();
+    }
+  })());
+});
+
+self.addEventListener('message', event => {
+  if (event.data === 'bookworm-activate') event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', event => {
@@ -27,6 +45,11 @@ self.addEventListener('fetch', event => {
 
   event.respondWith((async () => {
     const cache = await caches.open(key);
-    return await cache.match(event.request, { ignoreSearch: true }) ?? fetch(event.request);
+    const cached = await cache.match(event.request, { ignoreSearch: true });
+    if (event.request.mode === 'navigate' && new URL(event.request.url).pathname === upgradePage.pathname) {
+      try { return await fetch(event.request, { cache: 'reload' }); }
+      catch { if (cached) return cached; }
+    }
+    return cached ?? fetch(event.request);
   })());
 });

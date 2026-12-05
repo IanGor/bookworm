@@ -265,3 +265,7 @@ dialog::backdrop { background: #17151272; }
 .note-text { white-space: pre-wrap; font: 1.15rem/1.5 Georgia, serif; }
 
 canvas.note-text { width: auto; max-width: 100%; height: auto; margin: auto; }
+
+.build-info { color: var(--muted); font-size: .83rem; }
+.build-info a, #retry-update + a { color: var(--accent); }
+#retry-update + a { margin-inline-start: .7rem; }
