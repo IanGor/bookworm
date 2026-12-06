@@ -98,6 +98,13 @@ function getUint32ArrayMemory0() {
     return cachedUint32ArrayMemory0;
 }
 
+function passArray32ToWasm0(arg, malloc) {
+    const ptr = malloc(arg.length * 4, 4) >>> 0;
+    getUint32ArrayMemory0().set(arg, ptr / 4);
+    WASM_VECTOR_LEN = arg.length;
+    return ptr;
+}
+
 function getArrayU32FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getUint32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
@@ -181,16 +188,18 @@ export class Reader {
     }
     /**
      * @param {string} id
-     * @param {boolean} dark
+     * @param {Uint32Array} colors
      * @returns {Uint8Array}
      */
-    note_pixels(id, dark) {
+    note_pixels(id, colors) {
         const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
         const len0 = WASM_VECTOR_LEN;
-        const ret = wasm.reader_note_pixels(this.__wbg_ptr, ptr0, len0, dark);
-        var v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+        const ptr1 = passArray32ToWasm0(colors, wasm.__wbindgen_malloc);
+        const len1 = WASM_VECTOR_LEN;
+        const ret = wasm.reader_note_pixels(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        var v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-        return v2;
+        return v3;
     }
     /**
      * @param {number} block
@@ -348,14 +357,16 @@ export class Reader {
      * @param {number} page
      * @param {number} top
      * @param {number} height
-     * @param {boolean} dark
+     * @param {Uint32Array} colors
      * @returns {Uint8Array}
      */
-    pixels(page, top, height, dark) {
-        const ret = wasm.reader_pixels(this.__wbg_ptr, page, top, height, dark);
-        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+    pixels(page, top, height, colors) {
+        const ptr0 = passArray32ToWasm0(colors, wasm.__wbindgen_malloc);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.reader_pixels(this.__wbg_ptr, page, top, height, ptr0, len0);
+        var v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
         wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-        return v1;
+        return v2;
     }
     /**
      * @param {number} start

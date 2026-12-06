@@ -38,7 +38,7 @@ let resizeTimer;
 let draftSize;
 let draftTheme;
 
-const dark = () => settings.theme === 'night' || (settings.theme === 'auto' && mediaTheme.matches);
+let palette;
 
 function showStatus(message = '') {
   status.textContent = message;
@@ -124,8 +124,12 @@ function geometry() {
 }
 
 function updateAppearance() {
-  document.documentElement.toggleAttribute('data-dark', dark());
-  document.querySelector('meta[name=theme-color]').content = dark() ? '#201f1b' : '#f7f3eb';
+  const root = document.documentElement;
+  root.dataset.theme = settings.theme === 'auto' ? (mediaTheme.matches ? 'night' : 'day') : settings.theme;
+  const colors = getComputedStyle(root);
+  document.querySelector('meta[name=theme-color]').content = colors.getPropertyValue('--background').trim();
+  palette = Uint32Array.from(['--page', '--page-ink', '--page-muted', '--page-panel', '--page-accent'],
+    name => Number.parseInt(colors.getPropertyValue(name).trim().slice(1), 16));
   paper.style.setProperty('--reading-brightness', settings.brightness / 100);
 }
 
@@ -193,7 +197,7 @@ async function paint(frame, persist = true) {
   const { width, height, parts } = frame;
   canvas.width = width * parts.length;
   canvas.height = height;
-  context.fillStyle = dark() ? '#181715' : '#faf9f5';
+  context.fillStyle = '#' + frame.background.toString(16).padStart(6, '0');
   context.fillRect(0, 0, canvas.width, canvas.height);
   parts.forEach((column, i) => {
     for (const tile of column) {
@@ -229,7 +233,7 @@ async function openBook(book) {
   canvas.hidden = true;
   byId('book-title').textContent = book.title;
   try {
-    const opened = await call('open', { file, geometry: geometry(), position: book.position, dark: dark() }, [file]);
+    const opened = await call('open', { file, geometry: geometry(), position: book.position, palette }, [file]);
     active = book;
     setToc(opened.toc);
     await paint(opened.image, false);
@@ -248,7 +252,7 @@ async function openBook(book) {
 
 async function repaginate() {
   if (!active || !image) return;
-  const value = await call('resize', { geometry: geometry(), position: active.position, dark: dark() });
+  const value = await call('resize', { geometry: geometry(), position: active.position, palette });
   setToc(value.toc);
   await paint(value.image, false);
 }
@@ -261,7 +265,7 @@ function go(location) {
   }
   location = Math.max(0, Math.min(image.limit, Math.round(location)));
   if (location === image.location) return;
-  void run(async () => paint(await call('page', { location, dark: dark() })));
+  void run(async () => paint(await call('page', { location, palette })));
 }
 
 function turn(delta) {
@@ -324,7 +328,7 @@ async function applySettings() {
     if (active && ['font', 'size', 'columns', 'scroll', 'bionic', 'margins', 'lineSpacing'].some(key => settings[key] !== previous[key])) {
       await repaginate();
     } else if (active && settings.theme !== previous.theme) {
-      await paint(await call('page', { location: image.location, dark: dark() }), false);
+      await paint(await call('page', { location: image.location, palette }), false);
     }
     saveSettings();
   } catch (error) {
@@ -429,7 +433,7 @@ function showToc() {
       button.onclick = () => {
         readerDialog.close();
         void run(async () => paint(await call(section.stored ? 'position' : 'chapter', {
-          position: entry.position, page: entry.page, dark: dark(),
+          position: entry.position, page: entry.page, palette,
         })));
       };
       item.append(button);
@@ -481,7 +485,7 @@ async function readNote({ x, y }) {
   const column = Math.floor(x / image.width);
   const tile = image.parts[column]?.find(tile => y >= tile.y && y < tile.y + tile.height);
   if (!tile) return false;
-  const note = await call('note', { page: tile.page, x: x % image.width, y: y - tile.y + tile.top, dark: dark() });
+  const note = await call('note', { page: tile.page, x: x % image.width, y: y - tile.y + tile.top, palette });
   if (!note) return false;
   const body = document.createElement(note.pixels.length ? 'canvas' : 'p');
   body.className = 'note-text';
@@ -591,7 +595,7 @@ function readTap(at) {
     if (delta > 0 && image.end >= image.count) return;
     const location = image.location + delta * image.stride * image.parts.length;
     if (location < 0 && image.location === 0) return;
-    await paint(await call('page', { location, dark: dark() }));
+    await paint(await call('page', { location, palette }));
   });
 }
 
@@ -665,7 +669,7 @@ byId('brightness').oninput = event => paper.style.setProperty('--reading-brightn
 mediaTheme.addEventListener('change', () => {
   if (settings.theme !== 'auto') return;
   updateAppearance();
-  if (active && image) void run(async () => paint(await call('page', { location: image.location, dark: dark() }), false));
+  if (active && image) void run(async () => paint(await call('page', { location: image.location, palette }), false));
 });
 
 async function copyText() {
