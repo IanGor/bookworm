@@ -75,6 +75,24 @@ fn fonts(family: &str, custom: Vec<Uint8Array>) -> Result<FontSet, String> {
 
 use js_sys::Uint8Array;
 
+fn theme(colors: &[u32]) -> render::Theme {
+    fn rgb(color: u32) -> [u8; 3] {
+        let [_, red, green, blue] = color.to_be_bytes();
+        [red, green, blue]
+    }
+
+    match colors {
+        [bg, fg, secondary, panel, accent] => render::Theme {
+            bg: rgb(*bg),
+            fg: rgb(*fg),
+            secondary: rgb(*secondary),
+            panel: rgb(*panel),
+            accent: rgb(*accent),
+        },
+        _ => render::DAY,
+    }
+}
+
 #[wasm_bindgen]
 pub struct Reader {
     book: Book,
@@ -180,9 +198,9 @@ impl Reader {
             .unwrap_or_default()
     }
 
-    pub fn note_pixels(&self, id: &str, dark: bool) -> Vec<u8> {
-        let theme = if dark { &render::NIGHT } else { &render::DAY };
-        render::note(&self.book, id, theme).map(|pixmap| pixmap.take()).unwrap_or_default()
+    pub fn note_pixels(&self, id: &str, colors: &[u32]) -> Vec<u8> {
+        let theme = theme(colors);
+        render::note(&self.book, id, &theme).map(|pixmap| pixmap.take()).unwrap_or_default()
     }
 
     pub fn cells(&self, page: usize, top: f32, height: f32) -> String {
@@ -195,13 +213,13 @@ impl Reader {
         self.book.selection_report(start, end).unwrap_or_default()
     }
 
-    pub fn pixels(&self, page: usize, top: f32, height: u32, dark: bool) -> Vec<u8> {
-        let theme = if dark { &render::NIGHT } else { &render::DAY };
+    pub fn pixels(&self, page: usize, top: f32, height: u32, colors: &[u32]) -> Vec<u8> {
+        let theme = theme(colors);
         if self.book.g.scroll {
-            return render::strip(&self.book, page, top, height, theme).take();
+            return render::strip(&self.book, page, top, height, &theme).take();
         }
         let geometry = &self.book.g;
-        let mut pixmap = render::canvas(geometry.width as u32, geometry.height as u32, theme);
+        let mut pixmap = render::canvas(geometry.width as u32, geometry.height as u32, &theme);
         if let Some(page) = self.book.page(page) {
             for line in &page.lines {
                 render::draw_runs(&mut pixmap, &self.book.fonts, line.x, line.baseline, &line.runs, theme.fg);

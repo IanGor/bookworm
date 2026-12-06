@@ -6,6 +6,10 @@
   --line: #dfd7c8;
   --surface: #f0eadf;
   --page: #faf9f5;
+  --page-ink: #141413;
+  --page-muted: #8e8b82;
+  --page-panel: #f5f0e8;
+  --page-accent: #cc785c;
   --accent: #344b3b;
   --on-accent: #fff;
   font: 16px system-ui, sans-serif;
@@ -13,7 +17,7 @@
   color: var(--ink);
 }
 
-:root[data-dark] {
+:root[data-theme="night"] {
   color-scheme: dark;
   --background: #201f1b;
   --ink: #f2ecdf;
@@ -21,8 +25,39 @@
   --line: #49443a;
   --surface: #2b2822;
   --page: #181715;
+  --page-ink: #cfcac0;
+  --page-muted: #75726b;
+  --page-panel: #252320;
   --accent: #bed0b9;
   --on-accent: #18251b;
+}
+
+/* Amber presets match BookwormCLI's paper, ink, muted text and accent. */
+:root[data-theme="amber"], .theme-choices button[data-theme-value="amber"] {
+  color-scheme: dark;
+  --page: #211c19;
+  --page-ink: #bda98e;
+  --page-muted: #a18f7b;
+  --page-accent: #efb45d;
+  --page-panel: #2c241e;
+  --line: #514035;
+}
+:root[data-theme="light-amber"], .theme-choices button[data-theme-value="light-amber"] {
+  color-scheme: light;
+  --page: #fff5e3;
+  --page-ink: #30251b;
+  --page-muted: #665544;
+  --page-accent: #854705;
+  --page-panel: #f2e5cf;
+  --line: #ddc9aa;
+}
+:root[data-theme="amber"], :root[data-theme="light-amber"] {
+  --background: var(--page);
+  --ink: var(--page-ink);
+  --muted: var(--page-muted);
+  --surface: var(--page-panel);
+  --accent: var(--page-accent);
+  --on-accent: var(--page);
 }
 
 * { box-sizing: border-box; }
@@ -356,7 +391,7 @@ canvas.note-text { width: auto; max-width: 100%; height: auto; margin: auto; }
 .quick-type output { font-variant-numeric: tabular-nums; }
 .sheet .brightness-row { border: 0; }
 .brightness-row input { flex: 1; min-width: 5rem; }
-.theme-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-bottom: .85rem; }
+.theme-choices { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .5rem; margin-bottom: .85rem; }
 .theme-choices button {
   display: grid;
   gap: .25rem;
@@ -369,6 +404,13 @@ canvas.note-text { width: auto; max-width: 100%; height: auto; margin: auto; }
 }
 .theme-choices button[data-theme-value=day] { background: #faf9f5; color: #141413; }
 .theme-choices button[data-theme-value=night] { background: #181715; color: #cfcac0; }
+.theme-choices button[data-theme-value="amber"], .theme-choices button[data-theme-value="light-amber"] {
+  background: var(--page);
+  color: var(--page-ink);
+}
+@media (max-width: 480px) {
+  .theme-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .theme-choices button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 1px; }
 .theme-choices b { font: 1.65rem Georgia, serif; }
 #layout-settings summary { cursor: pointer; min-height: 44px; padding-block: .7rem; font-weight: 650; color: var(--accent); }
